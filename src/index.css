@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@theme {
+  --font-heading: "Synonym", sans-serif;
+  --font-bodys: "Amulya", sans-serif;
+  --font-head: "Nunito", sans-serif;
+  --font-body: "Bebas Neue", sans-serif;
+}
