@@ -1,23 +1,34 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Eye, EyeOff, Lock, Mail, ArrowRight } from "lucide-react";
+import { apiRequest, notifyAuthChanged } from "../api";
 
 function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prevForm) => ({ ...prevForm, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("Form Submitted:", form);
-    setForm({
-      email: "",
-      password: "",
-    });
+    setError("");
+    setLoading(true);
+    try {
+      const result = await apiRequest("/auth/login", { method: "POST", body: JSON.stringify(form) });
+      localStorage.setItem("ray_token", result.token);
+      localStorage.setItem("ray_user", JSON.stringify(result.user));
+      notifyAuthChanged();
+      window.location.assign(result.user.role === "admin" ? "/admin" : "/");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -38,6 +49,7 @@ function Login() {
 
         {/* Form */}
         <form id="login-form" onSubmit={handleSubmit} className="space-y-5">
+          {error && <p role="alert" className="text-xs font-semibold text-red-600">{error}</p>}
           {/* Email Field */}
           <div className="space-y-1.5">
             <label
@@ -108,7 +120,7 @@ function Login() {
             type="submit"
             className="mt-6 cursor-pointer w-full flex items-center justify-center gap-2 bg-black text-white font-bold py-3.5 px-4 hover:bg-[#3d1f00] active:scale-[0.98] transition-all duration-300 uppercase text-xs tracking-wider shadow-sm"
           >
-            Sign In <ArrowRight className="size-4" />
+            {loading ? "Signing In..." : "Sign In"} <ArrowRight className="size-4" />
           </button>
         </form>
 

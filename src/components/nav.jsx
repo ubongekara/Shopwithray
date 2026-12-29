@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -12,16 +12,42 @@ import {
 import { useWishlist } from "../wishlistcontext";
 import { useCart } from "../cartcontext";
 import CartDrawer from "./cartdrawer";
+import { apiRequest, getToken, notifyAuthChanged } from "../api";
 
 function Nav() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [user, setUser] = useState(() => { try { return getToken() ? JSON.parse(localStorage.getItem("ray_user") || "null") : null; } catch { return null; } });
 
   const navigate = useNavigate();
   const { wishlist } = useWishlist();
   const { totalItems } = useCart();
+
+  useEffect(() => {
+    const token = getToken();
+    if (!token) return;
+    apiRequest("/auth/me", { token }).then(({ user: currentUser }) => {
+      setUser(currentUser);
+      localStorage.setItem("ray_user", JSON.stringify(currentUser));
+    }).catch(() => {
+      localStorage.removeItem("ray_token");
+      localStorage.removeItem("ray_user");
+      notifyAuthChanged();
+      setUser(null);
+    });
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("ray_token");
+    localStorage.removeItem("ray_user");
+    notifyAuthChanged();
+    setUser(null);
+    setAccountOpen(false);
+    navigate("/login", { replace: true });
+  };
 
   const navList = [
     { title: "Home", href: "/" },
@@ -89,13 +115,17 @@ function Nav() {
               <Search className="size-5" />
             </button>
 
-            <Link
-              to="/login"
-              className="hover:text-black transition-colors"
-              aria-label="Account"
-            >
-              <User className="size-5" />
-            </Link>
+            {user ? <div className="relative">
+              <button onClick={() => setAccountOpen(open => !open)} className="hover:text-black transition-colors" aria-label="Account menu" aria-expanded={accountOpen}>
+                <User className="size-5" />
+              </button>
+              {accountOpen && <div className="absolute right-0 top-10 z-[60] w-56 border border-gray-200 bg-white p-2 shadow-xl">
+                <div className="border-b border-gray-100 px-3 py-2"><p className="truncate text-sm font-bold">{user.name}</p><p className="truncate text-xs text-gray-500">{user.email}</p></div>
+                {[["Dashboard", "/account/dashboard"], ["Track Order", "/account/track-order"], ["Notifications", "/account/notifications"]].map(([label, href]) => <Link key={href} to={href} onClick={() => setAccountOpen(false)} className="block px-3 py-2.5 text-sm hover:bg-gray-50 hover:text-[#3d1f00]">{label}</Link>)}
+                {user.role === "admin" && <Link to="/admin" onClick={() => setAccountOpen(false)} className="block px-3 py-2.5 text-sm font-bold text-[#3d1f00] hover:bg-gray-50">Admin Dashboard</Link>}
+                <button onClick={logout} className="w-full border-t border-gray-100 px-3 py-2.5 text-left text-sm font-semibold hover:bg-gray-50">Log Out</button>
+              </div>}
+            </div> : <Link to="/login" className="hover:text-black transition-colors" aria-label="Account"><User className="size-5" /></Link>}
 
             <Link
               to="/wishlist"
@@ -144,13 +174,7 @@ function Nav() {
               </Link>
             ))}
             <div className="pt-4 border-t border-gray-100 flex gap-6 sm:hidden text-gray-700">
-              <Link
-                to="/login"
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center gap-2 text-sm font-medium"
-              >
-                <User className="size-4" /> Account
-              </Link>
+              {!user && <Link to="/login" onClick={() => setIsMenuOpen(false)} className="flex items-center gap-2 text-sm font-medium"><User className="size-4" /> Account</Link>}
               <Link
                 to="/wishlist"
                 onClick={() => setIsMenuOpen(false)}

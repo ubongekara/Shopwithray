@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiRequest } from "../api";
 import {
   Mail,
   Phone,
@@ -11,6 +12,8 @@ import {
 
 export default function Contact() {
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -23,16 +26,19 @@ export default function Contact() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.email || !formData.message) return;
 
-    setSubmitted(true);
-    setFormData({ name: "", email: "", subject: "", message: "" });
-
-    setTimeout(() => {
-      setSubmitted(false);
-    }, 5000);
+    setError("");
+    setSending(true);
+    try {
+      await apiRequest("/contact", { method: "POST", body: JSON.stringify(formData) });
+      setSubmitted(true);
+      setFormData({ name: "", email: "", subject: "", message: "" });
+      setTimeout(() => setSubmitted(false), 5000);
+    } catch (requestError) { setError(requestError.message); }
+    finally { setSending(false); }
   };
 
   const contactInfo = [
@@ -113,6 +119,7 @@ export default function Contact() {
                 </p>
               </div>
             )}
+            {error && <p role="alert" className="mb-4 text-xs font-semibold text-red-600">{error}</p>}
 
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -202,7 +209,7 @@ export default function Contact() {
                 className="mt-5 cursor-pointer w-full flex items-center justify-center gap-2 bg-black text-white font-bold py-3.5 px-4 hover:bg-[#3d1f00] active:scale-[0.98] transition-all duration-200 uppercase text-xs tracking-wider shadow-sm"
               >
                 <Send className="size-3.5" />
-                Send Message
+                {sending ? "Sending..." : "Send Message"}
               </button>
             </form>
           </div>

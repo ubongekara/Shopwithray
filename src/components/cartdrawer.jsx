@@ -1,9 +1,30 @@
 import { X, Plus, Minus, Trash2, ShoppingBag } from "lucide-react";
 import { useCart } from "../cartcontext";
+import { apiRequest, getToken } from "../api";
+import { useState } from "react";
+import { getCatalogImage } from "../data/productimages";
 
 export default function CartDrawer({ isOpen, onClose }) {
-  const { cart, removeFromCart, updateQuantity, totalItems, getSubtotal } =
+  const { cart, removeFromCart, updateQuantity, totalItems, getSubtotal, clearCart } =
     useCart();
+  const [checkoutMessage, setCheckoutMessage] = useState("");
+  const [checkingOut, setCheckingOut] = useState(false);
+
+  const checkout = async () => {
+    const token = getToken();
+    if (!token) {
+      window.location.assign("/login");
+      return;
+    }
+    setCheckingOut(true);
+    setCheckoutMessage("");
+    try {
+      const result = await apiRequest("/orders", { token, method: "POST", body: JSON.stringify({ items: cart.map(({ id, size, quantity }) => ({ id, size, quantity })) }) });
+      setCheckoutMessage(`Order ${result.order.id.slice(0, 8)} received.`);
+      clearCart();
+    } catch (error) { setCheckoutMessage(error.message); }
+    finally { setCheckingOut(false); }
+  };
 
   if (!isOpen) return null;
 
@@ -52,7 +73,7 @@ export default function CartDrawer({ isOpen, onClose }) {
                   className="flex gap-4 pb-4 border-b border-gray-100"
                 >
                   <img
-                    src={item.image}
+                    src={item.image || getCatalogImage(item.id)}
                     alt={item.h1}
                     className="w-20 h-24 object-cover rounded bg-gray-50 flex-shrink-0"
                   />
@@ -114,8 +135,9 @@ export default function CartDrawer({ isOpen, onClose }) {
               <p className="text-[11px] text-gray-500">
                 Shipping and taxes calculated at checkout.
               </p>
-              <button className="w-full bg-black text-white font-bold py-3.5 uppercase text-xs tracking-wider hover:bg-slate-800 active:scale-[0.98] transition-all">
-                Proceed to Checkout
+              {checkoutMessage && <p role="status" className="text-xs text-gray-700">{checkoutMessage}</p>}
+              <button onClick={checkout} disabled={checkingOut} className="w-full bg-black text-white font-bold py-3.5 uppercase text-xs tracking-wider hover:bg-slate-800 active:scale-[0.98] transition-all">
+                {checkingOut ? "Processing..." : "Proceed to Checkout"}
               </button>
             </div>
           )}

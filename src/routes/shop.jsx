@@ -1,4 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { apiRequest } from "../api";
 import Card from "../components/card";
 import {
   Search,
@@ -36,7 +38,7 @@ import bluebaggy from "../assets/bluebaggy.jpg";
 import blackjoggers from "../assets/blackjoggers.jpg";
 
 // Full catalog array with updated categories
-const ALL_PRODUCTS = [
+export const ALL_PRODUCTS = [
   {
     id: "blackdesignshirt",
     h1: "RAY Black Design Shirt",
@@ -224,10 +226,33 @@ const CATEGORIES = [
 ];
 
 export default function Shop() {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
+  const [products, setProducts] = useState(ALL_PRODUCTS);
+  const [catalogError, setCatalogError] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [gridColumns, setGridColumns] = useState(4);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/products")
+      .then(({ products: remoteProducts }) => {
+        if (!active) return;
+        const localProducts = new Map(ALL_PRODUCTS.map(product => [product.id, product]));
+        setProducts(remoteProducts.map(product => ({
+          ...localProducts.get(product.id),
+          id: product.id,
+          h1: product.name,
+          price: `₦${Number(product.price).toLocaleString()}`,
+          category: product.category,
+          badge: product.badge,
+        })).filter(product => product.image));
+        setCatalogError("");
+      })
+      .catch(error => { if (active) setCatalogError(error.message); });
+    return () => { active = false; };
+  }, []);
 
   // Reset to Page 1 whenever search query or category changes
   useEffect(() => {
@@ -236,7 +261,7 @@ export default function Shop() {
 
   // Filter products dynamically based on search and category tab
   const filteredProducts = useMemo(() => {
-    return ALL_PRODUCTS.filter((product) => {
+    return products.filter((product) => {
       const matchesCategory =
         selectedCategory === "All" || product.category === selectedCategory;
       const matchesSearch = product.h1
@@ -244,7 +269,7 @@ export default function Shop() {
         .includes(searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     });
-  }, [searchQuery, selectedCategory]);
+  }, [products, searchQuery, selectedCategory]);
 
   // Only paginate if we are on "All" category AND there is no search query active
   const isPaginated = selectedCategory === "All" && searchQuery === "";
@@ -360,6 +385,7 @@ export default function Shop() {
 
         {/* Product Meta & Page Switcher Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-4 mb-6">
+          {catalogError && <p role="status" className="text-xs text-amber-700">Showing saved catalog because the shop service is unavailable.</p>}
           <div className="flex items-center gap-3">
             <p className="font-body text-xs font-semibold text-black uppercase tracking-wider">
               Showing {paginatedProducts.length} of {filteredProducts.length}{" "}
